@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Login Authorization Check - React</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+            body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; padding: 24px; }
+            .card { max-width:420px; margin:0 auto; padding:18px; border:1px solid #ddd; border-radius:8px; }
+            label { display:block; margin-top:12px; font-weight:600; }
+            input { width:100%; padding:8px; margin-top:6px; box-sizing:border-box; }
+            button { margin-top:14px; padding:10px 14px; cursor:pointer; }
+            .ok { color: #0b6; font-weight:700; margin-top:12px; }
+            .err { color: #c33; font-weight:700; margin-top:12px; }
+            .note { font-size:0.9rem; color:#555; margin-top:8px; }
+        </style>
+    </head>
+    <body>
+        <div id="root"></div>
+
+        <!-- React and Babel (for JSX in this single-file example) -->
+        <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+        <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+        <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+        <script type="text/babel">
+            const { useState } = React;
+
+            function App() {
+                // Existing users: array of { login, password }
+                const users = [
+                    { login: 'alice', password: 'alice123' },
+                    { login: 'bob', password: 'hunter2' },
+                    { login: 'carol', password: 'qwerty' }
+                ];
+
+                const [login, setLogin] = useState('');
+                const [password, setPassword] = useState('');
+                const [message, setMessage] = useState(null);
+
+                const checkAuth = () => {
+                    if (!login || !password) {
+                        setMessage({ type: 'err', text: 'Please enter both login and password.' });
+                        return;
+                    }
+                    const match = users.find(u => u.login === login && u.password === password);
+                    if (match) {
+                        setMessage({ type: 'ok', text: `Authorized: welcome, ${login}!` });
+                    } else {
+                        // differentiate between unknown login and wrong password (optional)
+                        const loginExists = users.some(u => u.login === login);
+                        if (loginExists) {
+                            setMessage({ type: 'err', text: 'Login found but password is incorrect.' });
+                        } else {
+                            setMessage({ type: 'err', text: 'No user found with that login.' });
+                        }
+                    }
+                };
+
+                const handleSubmit = (e) => {
+                    e.preventDefault();
+                    checkAuth();
+                };
+
+                return (
+                    <div className="card">
+                        <h2>Login Authorization Check</h2>
+                        <p className="note">Enter login and password and press "Check Authorization".</p>
+
+                        <form onSubmit={handleSubmit}>
+                            <label>Login
+                                <input
+                                    value={login}
+                                    onChange={e => setLogin(e.target.value.trim())}
+                                    placeholder="login"
+                                    autoComplete="username"
+                                />
+                            </label>
+
+                            <label>Password
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={e => setPassword(e.target.value)}
+                                    placeholder="password"
+                                    autoComplete="current-password"
+                                />
+                            </label>
+
+                            <button type="submit">Check Authorization</button>
+                        </form>
+
+                        {message && (
+                            <div className={message.type === 'ok' ? 'ok' : 'err'}>
+                                {message.text}
+                            </div>
+                        )}
+
+                        <details style={{ marginTop: 12 }}>
+                            <summary style={{ cursor: 'pointer' }}>Existing users (for testing)</summary>
+                            <ul>
+                                {users.map(u => <li key={u.login}>{u.login} / {u.password}</li>)}
+                            </ul>
+                        </details>
+                    </div>
+                );
+            }
+
+            ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+        </script>
+    </body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Account Balance - React</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            padding: 20px;
+            max-width: 720px;
+            margin: 0 auto;
+            background: #f7f7f8;
+            color: #222;
+        }
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 18px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        }
+        h1 { margin: 0 0 10px 0; font-size: 20px; }
+        .balances { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+        .balance {
+            flex: 1 1 200px;
+            padding: 12px;
+            border-radius: 6px;
+            background: #f4f6f8;
+        }
+        .amount { font-size: 20px; font-weight: 700; }
+        .green { color: #0a9d58; }
+        .red { color: #d33b3b; }
+        .controls { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        input[type="number"] {
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #cfd6dd;
+            width: 180px;
+            font-size: 14px;
+        }
+        button {
+            padding: 9px 14px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button.deposit { background: #0a9d58; color: white; }
+        button.withdraw { background: #d33b3b; color: white; }
+        .meta { margin-top: 10px; color: #555; font-size: 14px; }
+        .error { color: #d33b3b; margin-top: 8px; font-weight: 600; }
+        .small { font-size: 13px; color: #444; }
+        .feeRow { margin-top: 8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- React + ReactDOM + Babel (for quick demo) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        function App() {
+            // Fixed exchange rates (data)
+            const data = {
+                rates: {
+                    USD: 37.50, // 1 USD = 37.50 UAH
+                    EUR: 41.20  // 1 EUR = 41.20 UAH
+                },
+                feePercent: 3 // percent
+            };
+
+            // state
+            const [balanceUAH, setBalanceUAH] = useState(0); // initial sum = 0 UAH
+            const [inputAmount, setInputAmount] = useState('');
+            const [lastAction, setLastAction] = useState(null); // 'deposit' | 'withdraw' | null
+            const [error, setError] = useState('');
+
+            // derived
+            const fee = useMemo(() => {
+                const amt = parseFloat(inputAmount);
+                if (isNaN(amt) || amt <= 0) return 0;
+                return +(amt * data.feePercent / 100);
+            }, [inputAmount]);
+
+            const netIfDeposit = useMemo(() => {
+                const amt = parseFloat(inputAmount);
+                if (isNaN(amt) || amt <= 0) return 0;
+                return +(amt - fee);
+            }, [inputAmount, fee]);
+
+            const totalIfWithdraw = useMemo(() => {
+                const amt = parseFloat(inputAmount);
+                if (isNaN(amt) || amt <= 0) return 0;
+                return +(amt + fee);
+            }, [inputAmount, fee]);
+
+            const balanceUSD = useMemo(() => +(balanceUAH / data.rates.USD), [balanceUAH]);
+            const balanceEUR = useMemo(() => +(balanceUAH / data.rates.EUR), [balanceUAH]);
+
+            // helpers
+            function format(n) {
+                return n.toFixed(2);
+            }
+
+            function handleDeposit() {
+                setError('');
+                const amt = parseFloat(inputAmount);
+                if (isNaN(amt)) {
+                    setError('Enter a valid number');
+                    return;
+                }
+                if (amt < 0) {
+                    setError('Deposit cannot be negative');
+                    return;
+                }
+                if (amt === 0) {
+                    setError('Deposit amount must be greater than zero');
+                    return;
+                }
+                const feeAmount = +(amt * data.feePercent / 100);
+                const net = amt - feeAmount;
+                setBalanceUAH(prev => +(prev + net));
+                setLastAction('deposit');
+                setInputAmount('');
+            }
+
+            function handleWithdraw() {
+                setError('');
+                const amt = parseFloat(inputAmount);
+                if (isNaN(amt)) {
+                    setError('Enter a valid number');
+                    return;
+                }
+                if (amt < 0) {
+                    setError('Withdrawal cannot be negative');
+                    return;
+                }
+                if (amt === 0) {
+                    setError('Withdrawal amount must be greater than zero');
+                    return;
+                }
+                const feeAmount = +(amt * data.feePercent / 100);
+                const totalDeduct = amt + feeAmount;
+                if (totalDeduct > balanceUAH + 1e-8) {
+                    setError('Cannot withdraw more than available balance (including 3% fee)');
+                    return;
+                }
+                setBalanceUAH(prev => +(prev - totalDeduct));
+                setLastAction('withdraw');
+                setInputAmount('');
+            }
+
+            // color rules:
+            // - When a transaction happened: if last action is withdraw => display UAH sum red; if deposit => green
+            // - For currency balances (USD/EUR): if currency amount < 100 => red else green
+            const uahClass = lastAction === 'withdraw' ? 'red' : lastAction === 'deposit' ? 'green' : '';
+            const usdClass = balanceUSD < 100 ? 'red' : 'green';
+            const eurClass = balanceEUR < 100 ? 'red' : 'green';
+
+            return (
+                <div className="card" role="main">
+                    <h1>Account (UAH) — Deposit / Withdraw with 3% fee</h1>
+
+                    <div className="balances">
+                        <div className="balance">
+                            <div className="small">Balance (UAH)</div>
+                            <div className={`amount ${uahClass}`}>{format(balanceUAH)} грн</div>
+                            {lastAction && (
+                                <div className="meta small">
+                                    Last action: {lastAction === 'deposit' ? 'Deposit' : 'Withdraw'} (3% fee applied)
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="balance">
+                            <div className="small">Balance (USD)</div>
+                            <div className={`amount ${usdClass}`}>{format(balanceUSD)} $</div>
+                            <div className="small">Rate: 1 USD = {data.rates.USD} грн</div>
+                        </div>
+
+                        <div className="balance">
+                            <div className="small">Balance (EUR)</div>
+                            <div className={`amount ${eurClass}`}>{format(balanceEUR)} €</div>
+                            <div className="small">Rate: 1 EUR = {data.rates.EUR} грн</div>
+                        </div>
+                    </div>
+
+                    <div className="controls">
+                        <input
+                            type="number"
+                            step="0.01"
+                            placeholder="Enter amount in UAH"
+                            value={inputAmount}
+                            onChange={(e) => { setInputAmount(e.target.value); setError(''); }}
+                        />
+
+                        <button className="deposit" onClick={handleDeposit}>Deposit</button>
+                        <button className="withdraw" onClick={handleWithdraw}>Withdraw</button>
+                    </div>
+
+                    <div className="feeRow">
+                        <div className="small">Fee: {data.feePercent}%</div>
+                        <div className="small">Calculated fee: {format(fee)} грн</div>
+                        <div className="small">If deposit - net +{format(netIfDeposit)} грн</div>
+                        <div className="small">If withdraw - total -{format(totalIfWithdraw)} грн (includes fee)</div>
+                    </div>
+
+                    {error && <div className="error">{error}</div>}
+
+                    <div style={{marginTop: 12}} className="small">
+                        Rules:
+                        <ul>
+                            <li>Initial balance = 0 грн.</li>
+                            <li>Deposit amount cannot be negative.</li>
+                            <li>Cannot withdraw more than available balance (3% fee included).</li>
+                            <li>When transaction is made, UAH balance text turns green for deposit and red for withdrawal.</li>
+                            <li>Currency balances (USD/EUR) show green when ≥ 100, red when &lt; 100.</li>
+                        </ul>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

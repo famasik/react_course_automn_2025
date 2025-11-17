@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Passengers Calculator</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 2rem; max-width: 600px; margin: auto; }
+        label, input { display:block; margin-bottom: .5rem; }
+        input[type="number"] { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
+        .result { margin-top: 1rem; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; background:#fafafa; }
+        .row { margin-bottom: .5rem; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- React + ReactDOM + Babel (for quick prototyping) -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        function App() {
+            const [passengers, setPassengers] = useState(0);
+
+            function handleChange(e) {
+                const val = parseInt(e.target.value, 10);
+                setPassengers(Number.isNaN(val) ? 0 : Math.max(0, val));
+            }
+
+            const buses = Math.ceil(passengers / 20);
+            const bottles = passengers * 2;
+            const sandwiches = passengers * 3;
+
+            return (
+                <div>
+                    <h1>Trip Supplies Calculator</h1>
+
+                    <label>
+                        Number of passengers:
+                        <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={passengers}
+                            onChange={handleChange}
+                        />
+                    </label>
+
+                    <div className="result" aria-live="polite">
+                        <div className="row"><strong>Buses needed:</strong> {buses}</div>
+                        <div className="row"><strong>Bottles of water:</strong> {bottles}</div>
+                        <div className="row"><strong>Sandwiches:</strong> {sandwiches}</div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
